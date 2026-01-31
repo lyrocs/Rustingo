@@ -1,0 +1,74 @@
+{
+  "questions": [
+    {
+      "id": 1,
+      "text": "What keyword declares an immutable variable?",
+      "answers": ["let", "var", "const", "mut"],
+      "correct": 0,
+      "explanation": "In Rust, 'let' declares a variable. By default, variables are immutable."
+    },
+    {
+      "id": 2,
+      "text": "How do you make a variable mutable?",
+      "answers": ["let mut x", "var x", "mutable x", "let x mut"],
+      "correct": 0,
+      "explanation": "Use 'let mut' to declare a mutable variable in Rust."
+    },
+    {
+      "id": 3,
+      "text": "What is the default integer type in Rust?",
+      "answers": ["i32", "i64", "int", "i16"],
+      "correct": 0,
+      "explanation": "The default integer type is i32 (32-bit signed integer)."
+    },
+    {
+      "id": 4,
+      "text": "Which keyword defines a function?",
+      "answers": ["fn", "func", "def", "function"],
+      "correct": 0,
+      "explanation": "Functions are defined with the 'fn' keyword in Rust."
+    },
+    {
+      "id": 5,
+      "text": "What does the '!' in 'println!' indicate?",
+      "answers": ["It's a macro", "It's a method", "It's an error", "It's a warning"],
+      "correct": 0,
+      "explanation": "The '!' indicates that println! is a macro, not a function."
+    },
+    {
+      "id": 6,
+      "text": "What is the correct way to create a String?",
+      "answers": ["String::from(\"hello\")", "\"hello\".to_string()", "Both A and B", "str(\"hello\")"],
+      "correct": 2,
+      "explanation": "Both String::from() and .to_string() create a String from a string literal."
+    },
+    {
+      "id": 7,
+      "text": "What symbol is used for references?",
+      "answers": ["&", "*", "@", "#"],
+      "correct": 0,
+      "explanation": "The & symbol is used to create references in Rust."
+    },
+    {
+      "id": 8,
+      "text": "What does 'cargo build' do?",
+      "answers": ["Compiles the project", "Runs the project", "Tests the project", "Cleans the project"],
+      "correct": 0,
+      "explanation": "cargo build compiles your Rust project."
+    },
+    {
+      "id": 9,
+      "text": "What is the main function signature?",
+      "answers": ["fn main()", "main()", "void main()", "function main()"],
+      "correct": 0,
+      "explanation": "The main function is declared as 'fn main()' in Rust."
+    },
+    {
+      "id": 10,
+      "text": "How do you write a comment?",
+      "answers": ["//", "/*", "#", "Both A and B"],
+      "correct": 3,
+      "explanation": "Rust supports both // for line comments and /* */ for block comments."
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+[package]
+name = "rustingo"
+version = "0.1.0"
+authors = ["Lyrocs <cjuanole@gmail.com>"]
+edition = "2021"
+resolver = "2"
+rust-version = "1.77"
+
+[[bin]]
+name = "rustingo"
+harness = false # do not use the built-in cargo test harness -> resolve rust-analyzer errors
+
+[profile.release]
+opt-level = "s"
+
+[profile.dev]
+debug = true    # Symbols are nice, and they don't increase the size on Flash
+opt-level = "z"
+
+[features]
+default = []
+
+experimental = ["esp-idf-svc/experimental"]
+
+[dependencies]
+log = "0.4"
+esp-idf-svc = { version = "0.51", features = ["alloc"] }
+anyhow = "1.0"
+
+# Display driver dependencies
+embedded-graphics = "0.8.1"
+
+# ECS
+bevy_ecs = { version = "0.15", default-features = false }
+
+# Utilities
+heapless = "0.8"
+rand = { version = "0.8", features = ["std", "std_rng"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+embedded-sdmmc = "0.8.1"
+embedded-hal = "1.0.0"
+embedded-hal-bus = "0.3.0"
+crossbeam-channel = "0.5"
+
+[build-dependencies]
+embuild = "0.33"

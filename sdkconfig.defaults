@@ -1,0 +1,9 @@
+# ESP32-C6 Configuration for Rustingo
+# Increase main task stack size to prevent stack overflow
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Enable better panic output
+CONFIG_ESP_SYSTEM_PANIC_PRINT_HALT=y
+
+# Optional: increase default thread stack size for other tasks
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=4096

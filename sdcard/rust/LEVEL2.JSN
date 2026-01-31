@@ -1,0 +1,39 @@
+{
+  "questions": [
+    {
+      "id": 11,
+      "text": "What is ownership in Rust?",
+      "answers": ["A memory management system", "A type system", "A compiler feature", "All of the above"],
+      "correct": 3,
+      "explanation": "Ownership is Rust's core memory management system enforced by the compiler."
+    },
+    {
+      "id": 12,
+      "text": "How many owners can a value have?",
+      "answers": ["One", "Two", "Unlimited", "Depends on type"],
+      "correct": 0,
+      "explanation": "Each value in Rust has exactly one owner at a time."
+    },
+    {
+      "id": 13,
+      "text": "What happens when the owner goes out of scope?",
+      "answers": ["Value is dropped", "Memory is leaked", "Nothing happens", "Compiler error"],
+      "correct": 0,
+      "explanation": "When the owner goes out of scope, the value is automatically dropped and memory is freed."
+    },
+    {
+      "id": 14,
+      "text": "What does borrowing allow?",
+      "answers": ["Multiple references", "Temporary access", "Data sharing", "All of the above"],
+      "correct": 3,
+      "explanation": "Borrowing allows multiple references and temporary access to data without taking ownership."
+    },
+    {
+      "id": 15,
+      "text": "Can you have multiple mutable references?",
+      "answers": ["No", "Yes", "Sometimes", "Only in unsafe code"],
+      "correct": 0,
+      "explanation": "Rust prevents multiple mutable references to prevent data races."
+    }
+  ]
+}

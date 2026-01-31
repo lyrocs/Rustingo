@@ -1,0 +1,17 @@
+[
+  {
+    "id": "rust",
+    "name": "Rust Programming",
+    "levels": [
+      { "id": 1, "name": "Basics", "file": "rust/level1.json" },
+      { "id": 2, "name": "Ownership", "file": "rust/level2.json" }
+    ]
+  },
+  {
+    "id": "spanish",
+    "name": "Spanish",
+    "levels": [
+      { "id": 1, "name": "Greetings", "file": "spanish/level1.json" }
+    ]
+  }
+]

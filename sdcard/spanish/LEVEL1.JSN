@@ -1,0 +1,39 @@
+{
+  "questions": [
+    {
+      "id": 101,
+      "text": "How do you say 'Hello' in Spanish?",
+      "answers": ["Hola", "Adios", "Gracias", "Por favor"],
+      "correct": 0,
+      "explanation": "Hola means 'Hello' in Spanish."
+    },
+    {
+      "id": 102,
+      "text": "What does 'Gracias' mean?",
+      "answers": ["Thank you", "Please", "Goodbye", "Hello"],
+      "correct": 0,
+      "explanation": "Gracias means 'Thank you' in Spanish."
+    },
+    {
+      "id": 103,
+      "text": "How do you say 'Goodbye'?",
+      "answers": ["Adios", "Hola", "Buenos dias", "Buenas noches"],
+      "correct": 0,
+      "explanation": "Adios means 'Goodbye' in Spanish."
+    },
+    {
+      "id": 104,
+      "text": "What is 'Good morning' in Spanish?",
+      "answers": ["Buenos dias", "Buenas tardes", "Buenas noches", "Hola"],
+      "correct": 0,
+      "explanation": "Buenos dias means 'Good morning' in Spanish."
+    },
+    {
+      "id": 105,
+      "text": "How do you say 'Please'?",
+      "answers": ["Por favor", "Gracias", "De nada", "Perdon"],
+      "correct": 0,
+      "explanation": "Por favor means 'Please' in Spanish."
+    }
+  ]
+}
