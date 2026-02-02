@@ -141,6 +141,7 @@ pub fn input_system(
                                 app_state.current_question = first_question;
                                 app_state.selected_answer = 0;
                                 app_state.answer_start_time = std::time::Instant::now();
+                                app_state.shuffle_answers(); // Randomize answer order
                                 app_state.current_mode = AppMode::Quiz;
                                 app_state.needs_redraw = true;
                             }
@@ -149,7 +150,9 @@ pub fn input_system(
                     AppMode::Quiz => {
                         // Submit answer - extract data first to avoid borrow conflicts
                         let category_id = app_state.current_category().map(|c| c.id.clone());
-                        let selected_answer = app_state.selected_answer;
+                        let selected_display_idx = app_state.selected_answer;
+                        // Map display index back to original answer index
+                        let original_answer_idx = app_state.shuffled_answers[selected_display_idx as usize];
                         let question = app_state.current_question.clone();
 
                         if let (Some(cat_id), Some(question)) = (category_id, question) {
@@ -161,7 +164,7 @@ pub fn input_system(
                             // Temporarily take ownership of session to avoid borrow conflicts
                             if let Some(mut session) = app_state.session.take() {
                                 let progress = app_state.progress.get_mut(&cat_id).expect("Progress should exist");
-                                let correct = session.submit_answer(selected_answer, &question, progress);
+                                let correct = session.submit_answer(original_answer_idx, &question, progress);
 
                                 // Put session back
                                 app_state.session = Some(session);
@@ -196,6 +199,7 @@ pub fn input_system(
                             app_state.current_question = next_question;
                             app_state.selected_answer = 0;
                             app_state.answer_start_time = std::time::Instant::now();
+                            app_state.shuffle_answers(); // Randomize answer order
                             app_state.current_mode = AppMode::Quiz;
                         }
                         app_state.needs_redraw = true;

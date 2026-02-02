@@ -152,6 +152,8 @@ pub struct AppState {
     pub answer_start_time: Instant,
     /// Questions for the current level
     pub current_questions: Option<LevelQuestions>,
+    /// Shuffled answer indices for current question [0-3]
+    pub shuffled_answers: [u8; 4],
 
     // Result state
     /// Whether the last answer was correct
@@ -186,6 +188,7 @@ impl Default for AppState {
             selected_answer: 0,
             answer_start_time: Instant::now(),
             current_questions: None,
+            shuffled_answers: [0, 1, 2, 3],
 
             last_correct: false,
 
@@ -244,6 +247,28 @@ impl AppState {
                 self.selected_level = (self.selected_level + 1) % cat.levels.len();
                 self.needs_redraw = true;
             }
+        }
+    }
+
+    /// Shuffle answer order for current question
+    pub fn shuffle_answers(&mut self) {
+        use std::time::SystemTime;
+
+        // Use system time as seed for randomization
+        let seed = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos() as u64;
+
+        // Simple Fisher-Yates shuffle
+        self.shuffled_answers = [0, 1, 2, 3];
+        let mut rng_state = seed;
+
+        for i in (1..4).rev() {
+            // Simple LCG random number generator
+            rng_state = rng_state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            let j = (rng_state % (i as u64 + 1)) as usize;
+            self.shuffled_answers.swap(i, j);
         }
     }
 }

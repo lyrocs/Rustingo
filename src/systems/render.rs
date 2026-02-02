@@ -188,11 +188,13 @@ fn render_quiz(
                 .draw(display)?;
         }
 
-        // Answer options
+        // Answer options (displayed in shuffled order)
         let start_y = 100;
-        for (i, answer) in question.answers.iter().enumerate() {
-            let y = start_y + (i as i32 * 40);
-            let is_selected = i as u8 == app_state.selected_answer;
+        for display_idx in 0..4 {
+            let original_idx = app_state.shuffled_answers[display_idx] as usize;
+            let answer = &question.answers[original_idx];
+            let y = start_y + (display_idx as i32 * 40);
+            let is_selected = display_idx as u8 == app_state.selected_answer;
 
             // Answer box
             let bg_color = if is_selected { COLOR_ACCENT } else { COLOR_ANSWER_BG };
@@ -205,9 +207,7 @@ fn render_quiz(
 
             // Answer text
             let style = if is_selected { selected_style } else { answer_style };
-            let letter = ['A', 'B', 'C', 'D'][i];
-            let text = format!("{}) {}", letter, answer);
-            let truncated = if text.len() > 25 { format!("{}...", &text[..22]) } else { text };
+            let truncated = if answer.len() > 28 { format!("{}...", &answer[..25]) } else { answer.to_string() };
             Text::new(&truncated, Point::new(18, y + 22), style)
                 .draw(display)?;
         }
