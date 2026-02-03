@@ -7,7 +7,7 @@ use bevy_ecs::prelude::*;
 use crate::data::DataLoader;
 use crate::domain::{QuizSession, LevelQuestions};
 use crate::domain::spaced_repetition::select_study_set;
-use crate::ecs::resources::{AppMode, AppState, DisplayResource, InputEventChannel, PendingInputEvents, SdCardWrapper};
+use crate::ecs::resources::{AppMode, AppState, DisplayResource, InputEventChannel, PendingInputEvents, SdCardWrapper, QuizView};
 use crate::input_thread::{InputEvent, SwipeDirection};
 
 /// System to handle input events
@@ -54,19 +54,21 @@ pub fn input_system(
                     continue;
                 }
 
-                // BOOT button cycles through options
+                // BOOT button is now back button
                 match app_state.current_mode {
-                    AppMode::Home => {
-                        app_state.cycle_category();
-                        log::info!("Selected category: {}", app_state.selected_category);
-                    }
                     AppMode::LevelSelect => {
-                        app_state.cycle_level();
-                        log::info!("Selected level: {}", app_state.selected_level);
+                        // Go back to home
+                        app_state.current_mode = AppMode::Home;
+                        app_state.needs_redraw = true;
+                        log::info!("Boot button - back to home");
                     }
                     AppMode::Quiz => {
-                        app_state.cycle_answer();
-                        log::info!("Selected answer: {}", app_state.selected_answer);
+                        // Boot button goes back to question view when on answers
+                        if app_state.quiz_view == QuizView::Answers {
+                            app_state.quiz_view = QuizView::Question;
+                            app_state.needs_redraw = true;
+                            log::info!("Boot button - back to question view");
+                        }
                     }
                     _ => {}
                 }
@@ -84,17 +86,57 @@ pub fn input_system(
                 // Touch confirms selection
                 match app_state.current_mode {
                     AppMode::Home => {
-                        // Select category, go to level select
-                        if !app_state.categories.is_empty() {
+                        // Detect which category was touched
+                        // Categories start at y=80, each is 40px tall with 30px height box
+                        let start_y = 80;
+                        let category_spacing = 40;
+                        let mut touched_category: Option<usize> = None;
+
+                        for (i, _) in app_state.categories.iter().enumerate() {
+                            let box_y = start_y + (i as i32 * category_spacing) - 5;
+                            let box_y_end = box_y + 30;
+
+                            if y >= box_y as u16 && y <= box_y_end as u16 && x >= 10 && x <= 230 {
+                                touched_category = Some(i);
+                                break;
+                            }
+                        }
+
+                        if let Some(category_idx) = touched_category {
+                            // Touch directly selects category and goes to level select
+                            app_state.selected_category = category_idx;
                             app_state.selected_level = 0;
                             app_state.current_mode = AppMode::LevelSelect;
                             app_state.needs_redraw = true;
-                            log::info!("Entering level select for category: {:?}",
+                            log::info!("Category {} touched, entering level select: {:?}",
+                                category_idx,
                                 app_state.current_category().map(|c| &c.name));
                         }
                     }
                     AppMode::LevelSelect => {
-                        // Start quiz session
+                        // Detect which level was touched
+                        // Levels start at y=60, each is 35px tall with 28px height box
+                        let start_y = 60;
+                        let level_spacing = 35;
+                        let mut touched_level: Option<usize> = None;
+
+                        if let Some(category) = app_state.current_category() {
+                            for (i, _) in category.levels.iter().enumerate() {
+                                let box_y = start_y + (i as i32 * level_spacing) - 5;
+                                let box_y_end = box_y + 28;
+
+                                if y >= box_y as u16 && y <= box_y_end as u16 && x >= 10 && x <= 230 {
+                                    touched_level = Some(i);
+                                    break;
+                                }
+                            }
+                        }
+
+                        // Start quiz session for touched level
+                        if let Some(level_idx) = touched_level {
+                            app_state.selected_level = level_idx;
+                        }
+
                         if let Some(level) = app_state.current_level() {
                             log::info!("Starting quiz for level: {}", level.name);
 
@@ -142,36 +184,64 @@ pub fn input_system(
                                 app_state.selected_answer = 0;
                                 app_state.answer_start_time = std::time::Instant::now();
                                 app_state.shuffle_answers(); // Randomize answer order
+                                app_state.quiz_view = QuizView::Question; // Start with question view
                                 app_state.current_mode = AppMode::Quiz;
                                 app_state.needs_redraw = true;
                             }
                         }
                     }
                     AppMode::Quiz => {
-                        // Submit answer - extract data first to avoid borrow conflicts
-                        let category_id = app_state.current_category().map(|c| c.id.clone());
-                        let selected_display_idx = app_state.selected_answer;
-                        // Map display index back to original answer index
-                        let original_answer_idx = app_state.shuffled_answers[selected_display_idx as usize];
-                        let question = app_state.current_question.clone();
-
-                        if let (Some(cat_id), Some(question)) = (category_id, question) {
-                            // Ensure progress entry exists
-                            if !app_state.progress.contains_key(&cat_id) {
-                                app_state.progress.insert(cat_id.clone(), Default::default());
-                            }
-
-                            // Temporarily take ownership of session to avoid borrow conflicts
-                            if let Some(mut session) = app_state.session.take() {
-                                let progress = app_state.progress.get_mut(&cat_id).expect("Progress should exist");
-                                let correct = session.submit_answer(original_answer_idx, &question, progress);
-
-                                // Put session back
-                                app_state.session = Some(session);
-                                app_state.last_correct = correct;
-                                app_state.current_mode = AppMode::Result;
+                        match app_state.quiz_view {
+                            QuizView::Question => {
+                                // Viewing question, touch advances to answers
+                                app_state.quiz_view = QuizView::Answers;
                                 app_state.needs_redraw = true;
-                                log::info!("Answer submitted: {}", if correct { "CORRECT" } else { "WRONG" });
+                                log::info!("Switched to answer view");
+                            }
+                            QuizView::Answers => {
+                                // Detect which answer was touched
+                                // Answer boxes start at y=60, each is 45px tall with 38px height
+                                let start_y = 60;
+                                let answer_height = 45;
+                                let mut touched_answer: Option<u8> = None;
+
+                                for i in 0..4 {
+                                    let box_y = start_y + (i * answer_height);
+                                    let box_y_end = box_y + 38; // box height
+
+                                    if y >= box_y as u16 && y <= box_y_end as u16 && x >= 10 && x <= 230 {
+                                        touched_answer = Some(i as u8);
+                                        break;
+                                    }
+                                }
+
+                                if let Some(selected_display_idx) = touched_answer {
+                                    // Submit the touched answer
+                                    let category_id = app_state.current_category().map(|c| c.id.clone());
+                                    // Map display index back to original answer index
+                                    let original_answer_idx = app_state.shuffled_answers[selected_display_idx as usize];
+                                    let question = app_state.current_question.clone();
+
+                                    if let (Some(cat_id), Some(question)) = (category_id, question) {
+                                        // Ensure progress entry exists
+                                        if !app_state.progress.contains_key(&cat_id) {
+                                            app_state.progress.insert(cat_id.clone(), Default::default());
+                                        }
+
+                                        // Temporarily take ownership of session to avoid borrow conflicts
+                                        if let Some(mut session) = app_state.session.take() {
+                                            let progress = app_state.progress.get_mut(&cat_id).expect("Progress should exist");
+                                            let correct = session.submit_answer(original_answer_idx, &question, progress);
+
+                                            // Put session back
+                                            app_state.session = Some(session);
+                                            app_state.last_correct = correct;
+                                            app_state.current_mode = AppMode::Result;
+                                            app_state.needs_redraw = true;
+                                            log::info!("Answer {} touched and submitted: {}", selected_display_idx, if correct { "CORRECT" } else { "WRONG" });
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -200,6 +270,7 @@ pub fn input_system(
                             app_state.selected_answer = 0;
                             app_state.answer_start_time = std::time::Instant::now();
                             app_state.shuffle_answers(); // Randomize answer order
+                            app_state.quiz_view = QuizView::Question; // Start with question view
                             app_state.current_mode = AppMode::Quiz;
                         }
                         app_state.needs_redraw = true;
@@ -219,24 +290,35 @@ pub fn input_system(
                     continue;
                 }
 
-                if direction == SwipeDirection::Left {
-                    // Back navigation
-                    match app_state.current_mode {
-                        AppMode::LevelSelect => {
-                            app_state.current_mode = AppMode::Home;
-                            app_state.needs_redraw = true;
+                match direction {
+                    SwipeDirection::Left => {
+                        // Back navigation / cancel
+                        match app_state.current_mode {
+                            AppMode::LevelSelect => {
+                                app_state.current_mode = AppMode::Home;
+                                app_state.needs_redraw = true;
+                            }
+                            AppMode::Quiz | AppMode::Result | AppMode::Summary => {
+                                // Cancel quiz, return home
+                                app_state.session = None;
+                                app_state.current_question = None;
+                                app_state.current_questions = None;
+                                app_state.current_mode = AppMode::Home;
+                                app_state.needs_redraw = true;
+                            }
+                            _ => {}
                         }
-                        AppMode::Quiz | AppMode::Result | AppMode::Summary => {
-                            // Cancel quiz, return home
-                            app_state.session = None;
-                            app_state.current_question = None;
-                            app_state.current_questions = None;
-                            app_state.current_mode = AppMode::Home;
-                            app_state.needs_redraw = true;
-                        }
-                        _ => {}
+                        log::info!("Swipe left - back navigation to {:?}", app_state.current_mode);
                     }
-                    log::info!("Swipe left - back navigation to {:?}", app_state.current_mode);
+                    SwipeDirection::Right => {
+                        // In quiz, swipe right goes back to question view
+                        if app_state.current_mode == AppMode::Quiz && app_state.quiz_view == QuizView::Answers {
+                            app_state.quiz_view = QuizView::Question;
+                            app_state.needs_redraw = true;
+                            log::info!("Swipe right - back to question view");
+                        }
+                    }
+                    _ => {}
                 }
             }
             InputEvent::TouchRelease => {

@@ -11,7 +11,7 @@ use embedded_graphics::{
     text::{Text, Alignment},
 };
 
-use crate::ecs::resources::{AppMode, AppState, DisplayResource};
+use crate::ecs::resources::{AppMode, AppState, DisplayResource, QuizView};
 use crate::ui::colors::*;
 
 /// System to render the display
@@ -60,7 +60,6 @@ fn render_home(
 
     let title_style = MonoTextStyle::new(&FONT_10X20, COLOR_TEXT);
     let item_style = MonoTextStyle::new(&FONT_9X15, COLOR_TEXT);
-    let selected_style = MonoTextStyle::new(&FONT_9X15, COLOR_CORRECT);
 
     // Title
     Text::new("RUSTINGO", Point::new(120, 30), title_style)
@@ -82,20 +81,16 @@ fn render_home(
     } else {
         for (i, category) in app_state.categories.iter().enumerate() {
             let y = 80 + (i as i32 * 40);
-            let is_selected = i == app_state.selected_category;
 
-            // Selection highlight
-            if is_selected {
-                RoundedRectangle::with_equal_corners(
-                    Rectangle::new(Point::new(10, y - 5), Size::new(220, 30)),
-                    Size::new(5, 5),
-                )
-                .into_styled(PrimitiveStyle::with_fill(COLOR_SELECTED))
-                .draw(display)?;
-            }
+            // Category box (no selection highlighting, tap to select)
+            RoundedRectangle::with_equal_corners(
+                Rectangle::new(Point::new(10, y - 5), Size::new(220, 30)),
+                Size::new(5, 5),
+            )
+            .into_styled(PrimitiveStyle::with_fill(COLOR_ANSWER_BG))
+            .draw(display)?;
 
-            let style = if is_selected { selected_style } else { item_style };
-            Text::new(&category.name, Point::new(20, y + 15), style)
+            Text::new(&category.name, Point::new(20, y + 15), item_style)
                 .draw(display)?;
 
             // Level count
@@ -106,7 +101,7 @@ fn render_home(
     }
 
     // Instructions
-    Text::new("BOOT: Cycle | Touch: Select", Point::new(120, 270), sub_style)
+    Text::new("Touch category to select", Point::new(20, 270), sub_style)
         .draw(display)?;
 
     Ok(())
@@ -121,7 +116,6 @@ fn render_level_select(
 
     let title_style = MonoTextStyle::new(&FONT_9X15, COLOR_TEXT);
     let item_style = MonoTextStyle::new(&FONT_9X15, COLOR_TEXT);
-    let selected_style = MonoTextStyle::new(&FONT_9X15, COLOR_CORRECT);
     let sub_style = MonoTextStyle::new(&FONT_6X10, COLOR_DIM);
 
     // Category name as title
@@ -132,28 +126,25 @@ fn render_level_select(
         // Level list
         for (i, level) in category.levels.iter().enumerate() {
             let y = 60 + (i as i32 * 35);
-            let is_selected = i == app_state.selected_level;
 
-            if is_selected {
-                RoundedRectangle::with_equal_corners(
-                    Rectangle::new(Point::new(10, y - 5), Size::new(220, 28)),
-                    Size::new(5, 5),
-                )
-                .into_styled(PrimitiveStyle::with_fill(COLOR_SELECTED))
-                .draw(display)?;
-            }
+            // Level box (no selection highlighting, tap to select)
+            RoundedRectangle::with_equal_corners(
+                Rectangle::new(Point::new(10, y - 5), Size::new(220, 28)),
+                Size::new(5, 5),
+            )
+            .into_styled(PrimitiveStyle::with_fill(COLOR_ANSWER_BG))
+            .draw(display)?;
 
-            let style = if is_selected { selected_style } else { item_style };
             let text = format!("Level {}: {}", level.id, level.name);
-            Text::new(&text, Point::new(20, y + 15), style)
+            Text::new(&text, Point::new(20, y + 15), item_style)
                 .draw(display)?;
         }
     }
 
     // Instructions
-    Text::new("BOOT: Cycle | Touch: Start", Point::new(120, 255), sub_style)
+    Text::new("Touch level to start", Point::new(20, 255), sub_style)
         .draw(display)?;
-    Text::new("Swipe Left: Back", Point::new(120, 270), sub_style)
+    Text::new("Boot: Back | Swipe Left: Home", Point::new(20, 270), sub_style)
         .draw(display)?;
 
     Ok(())
@@ -164,12 +155,22 @@ fn render_quiz(
     display: &mut crate::display::St7789pDriver,
     app_state: &AppState,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    match app_state.quiz_view {
+        QuizView::Question => render_quiz_question(display, app_state),
+        QuizView::Answers => render_quiz_answers(display, app_state),
+    }
+}
+
+/// Render question view (full page)
+fn render_quiz_question(
+    display: &mut crate::display::St7789pDriver,
+    app_state: &AppState,
+) -> Result<(), Box<dyn std::error::Error>> {
     display.clear(COLOR_BG)?;
 
     let title_style = MonoTextStyle::new(&FONT_6X10, COLOR_DIM);
-    let question_style = MonoTextStyle::new(&FONT_9X15, COLOR_TEXT);
-    let answer_style = MonoTextStyle::new(&FONT_9X15, COLOR_TEXT);
-    let selected_style = MonoTextStyle::new(&FONT_9X15, Rgb888::BLACK);
+    let question_style = MonoTextStyle::new(&FONT_10X20, COLOR_TEXT);
+    let sub_style = MonoTextStyle::new(&FONT_6X10, COLOR_DIM);
 
     // Progress indicator
     if let Some(ref session) = app_state.session {
@@ -179,43 +180,76 @@ fn render_quiz(
             .draw(display)?;
     }
 
-    // Question text
+    // Question text with larger font
     if let Some(ref question) = app_state.current_question {
-        // Word wrap the question
-        let lines = word_wrap(&question.text, 25);
+        // Word wrap the question (fewer chars per line due to larger font)
+        let lines = word_wrap(&question.text, 20);
+        let start_y = 60;
         for (i, line) in lines.iter().enumerate() {
-            Text::new(line, Point::new(20, 40 + (i as i32 * 18)), question_style)
-                .draw(display)?;
-        }
-
-        // Answer options (displayed in shuffled order)
-        let start_y = 100;
-        for display_idx in 0..4 {
-            let original_idx = app_state.shuffled_answers[display_idx] as usize;
-            let answer = &question.answers[original_idx];
-            let y = start_y + (display_idx as i32 * 40);
-            let is_selected = display_idx as u8 == app_state.selected_answer;
-
-            // Answer box
-            let bg_color = if is_selected { COLOR_ACCENT } else { COLOR_ANSWER_BG };
-            RoundedRectangle::with_equal_corners(
-                Rectangle::new(Point::new(10, y), Size::new(220, 32)),
-                Size::new(5, 5),
-            )
-            .into_styled(PrimitiveStyle::with_fill(bg_color))
-            .draw(display)?;
-
-            // Answer text
-            let style = if is_selected { selected_style } else { answer_style };
-            let truncated = if answer.len() > 28 { format!("{}...", &answer[..25]) } else { answer.to_string() };
-            Text::new(&truncated, Point::new(18, y + 22), style)
+            Text::new(line, Point::new(20, start_y + (i as i32 * 25)), question_style)
                 .draw(display)?;
         }
     }
 
     // Instructions
+    Text::new("Touch to see answers", Point::new(20, 250), sub_style)
+        .draw(display)?;
+    Text::new("Boot: Back | Swipe Left: Cancel", Point::new(20, 270), sub_style)
+        .draw(display)?;
+
+    Ok(())
+}
+
+/// Render answer selection view (full page)
+fn render_quiz_answers(
+    display: &mut crate::display::St7789pDriver,
+    app_state: &AppState,
+) -> Result<(), Box<dyn std::error::Error>> {
+    display.clear(COLOR_BG)?;
+
+    let title_style = MonoTextStyle::new(&FONT_6X10, COLOR_DIM);
+    let answer_style = MonoTextStyle::new(&FONT_10X20, COLOR_TEXT);
     let sub_style = MonoTextStyle::new(&FONT_6X10, COLOR_DIM);
-    Text::new("BOOT: Cycle | Touch: Submit", Point::new(120, 270), sub_style)
+
+    // Progress indicator
+    if let Some(ref session) = app_state.session {
+        let (current, total) = session.progress();
+        let progress_text = format!("Question {}/{}", current, total);
+        Text::new(&progress_text, Point::new(120, 15), title_style)
+            .draw(display)?;
+    }
+
+    // Title
+    Text::new("Select Answer:", Point::new(20, 35), title_style)
+        .draw(display)?;
+
+    // Answer options (displayed in shuffled order)
+    if let Some(ref question) = app_state.current_question {
+        let start_y = 60;
+        for display_idx in 0..4 {
+            let original_idx = app_state.shuffled_answers[display_idx] as usize;
+            let answer = &question.answers[original_idx];
+            let y = start_y + (display_idx as i32 * 45);
+
+            // Answer box (no selection highlighting, tap to select)
+            RoundedRectangle::with_equal_corners(
+                Rectangle::new(Point::new(10, y), Size::new(220, 38)),
+                Size::new(5, 5),
+            )
+            .into_styled(PrimitiveStyle::with_fill(COLOR_ANSWER_BG))
+            .draw(display)?;
+
+            // Answer text (larger font, shorter max length)
+            let truncated = if answer.len() > 18 { format!("{}...", &answer[..15]) } else { answer.to_string() };
+            Text::new(&truncated, Point::new(18, y + 26), answer_style)
+                .draw(display)?;
+        }
+    }
+
+    // Instructions
+    Text::new("Touch answer to submit", Point::new(20, 250), sub_style)
+        .draw(display)?;
+    Text::new("Boot: Back | Swipe Left: Cancel", Point::new(20, 270), sub_style)
         .draw(display)?;
 
     Ok(())
@@ -239,26 +273,42 @@ fn render_result(
     Text::new(result_text, Point::new(120, 40), result_style)
         .draw(display)?;
 
-    // Show correct answer if wrong
+    let mut current_y = 70;
+
+    // Show correct answer if wrong (with word wrapping)
     if !app_state.last_correct {
         if let Some(ref question) = app_state.current_question {
-            let correct_text = format!("Answer: {}", question.correct_answer());
-            Text::new(&correct_text, Point::new(120, 70), text_style)
+            Text::new("Correct Answer:", Point::new(20, current_y), sub_style)
                 .draw(display)?;
+            current_y += 20;
+
+            // Word wrap the correct answer
+            let answer_lines = word_wrap(question.correct_answer(), 25);
+            for line in answer_lines.iter() {
+                Text::new(line, Point::new(20, current_y), text_style)
+                    .draw(display)?;
+                current_y += 18;
+            }
+            current_y += 10;
         }
     }
 
     // Explanation
     if let Some(ref question) = app_state.current_question {
+        Text::new("Explanation:", Point::new(20, current_y), sub_style)
+            .draw(display)?;
+        current_y += 15;
+
         let lines = word_wrap(&question.explanation, 28);
-        for (i, line) in lines.iter().enumerate() {
-            Text::new(line, Point::new(20, 100 + (i as i32 * 16)), sub_style)
+        for line in lines.iter() {
+            Text::new(line, Point::new(20, current_y), sub_style)
                 .draw(display)?;
+            current_y += 12;
         }
     }
 
     // Continue prompt
-    Text::new("Touch to continue", Point::new(120, 260), sub_style)
+    Text::new("Touch to continue", Point::new(20, 260), sub_style)
         .draw(display)?;
 
     Ok(())

@@ -115,6 +115,15 @@ pub enum AppMode {
     Summary,
 }
 
+/// Quiz view state (question or answers)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuizView {
+    /// Viewing the question
+    Question,
+    /// Viewing/selecting answers
+    Answers,
+}
+
 /// App state resource
 #[derive(Resource)]
 pub struct AppState {
@@ -154,6 +163,8 @@ pub struct AppState {
     pub current_questions: Option<LevelQuestions>,
     /// Shuffled answer indices for current question [0-3]
     pub shuffled_answers: [u8; 4],
+    /// Current quiz view (question or answers)
+    pub quiz_view: QuizView,
 
     // Result state
     /// Whether the last answer was correct
@@ -189,6 +200,7 @@ impl Default for AppState {
             answer_start_time: Instant::now(),
             current_questions: None,
             shuffled_answers: [0, 1, 2, 3],
+            quiz_view: QuizView::Question,
 
             last_correct: false,
 
